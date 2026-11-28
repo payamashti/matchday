@@ -80,7 +80,52 @@ seen.add(key);if(idKey)seenIds.add(idKey);entries.push({minute,title,description
 }}
 return entries.sort((a,b)=>b.order-a.order);
 }
-function classify(e){const t=(e.title+' '+e.description).toLowerCase();if(/own goal|goal!|\bgoal\b|scores!|scored|equaliser|equalizer/.test(t))return['goal','⚽','GOOOAL!'];if(/red card|sent off|sending off|second yellow/.test(t))return['red','🟥','Red card'];if(/yellow card|booked|booking|caution/.test(t))return['yellow','🟨','Yellow card'];if(/substitut|replaced by|comes on for/.test(t))return['sub','🔄','Substitution'];if(/penalty/.test(t))return['normal','🎯',e.title];if(/save|saved|keeper/.test(t))return['normal','🧤',e.title];if(/corner/.test(t))return['normal','🚩',e.title];if(/offside/.test(t))return['normal','🚫',e.title];if(/foul/.test(t))return['normal','⚠️',e.title];if(/shot|attempt|miss/.test(t))return['normal','🥅',e.title];if(/half.time|full.time|kick.off|period/.test(t))return['normal','⏱️',e.title];return['normal','⚽',e.title]}
+function classify(e){
+const title=String(e.title||'').trim(),description=String(e.description||'').trim(),t=title.toLowerCase(),d=description.toLowerCase();
+const generic=/^(?:match update|play|event|update|commentary|unknown|other|action)?$/i;
+const rules=[
+[/\b(?:goal disallowed|disallowed goal|no goal|goal overturned|goal ruled out)\b|\bgoal\b.{0,55}\b(?:disallowed|ruled out|overturned)\b/,'normal','🚫','Goal disallowed'],
+[/\b(?:var|video assistant referee|video review)\b/,'normal','📺','VAR review'],
+[/\b(?:penalty missed|missed penalty|penalty saved|saved penalty|penalty.{0,50}(?:missed|saved))\b/,'normal','🧤','Penalty missed'],
+[/^(?:own goal|goal)(?:\s*[!.:]|\s*$|\s+[a-z].{0,80}\d+\s*,)|\b(?:scores!|scores a goal|scored a goal|finds the net|equaliser|equalizer)\b/,'goal','⚽','GOOOAL!'],
+[/\b(?:red card|sent off|sending off|second yellow)\b/,'red','🟥','Red card'],
+[/\b(?:yellow card|booked|booking|caution)\b/,'yellow','🟨','Yellow card'],
+[/\bsubstitut\w*|\breplaced by\b|\bcomes on for\b|\breplaces\b/,'sub','🔄','Substitution'],
+[/\b(?:penalty awarded|wins a penalty|concedes a penalty|penalty conceded|penalty kick)\b/,'normal','🎯','Penalty'],
+[/\b(?:offside|caught offside)\b/,'normal','🚫','Offside'],
+[/\b(?:free[- ]kick|direct free kick|indirect free kick)\b/,'normal','🎯','Free kick'],
+[/\b(?:corner kick|corner conceded|corner awarded|wins a corner|corner)\b/,'normal','🚩','Corner kick'],
+[/\bgoal[- ]kick\b/,'normal','🥅','Goal kick'],
+[/\bthrow[- ]in\b/,'normal','↔️','Throw-in'],
+[/\b(?:handball|hand ball)\b/,'normal','✋','Handball'],
+[/\b(?:foul|fouled|dangerous play)\b/,'normal','⚠️','Foul'],
+[/\b(?:attempt saved|shot saved|save|saved)\b/,'normal','🧤','Save'],
+[/\b(?:hit|hits|hitting|strikes|struck)\b.{0,50}\b(?:post|crossbar|woodwork)\b/,'normal','🥅','Hits the woodwork'],
+[/\b(?:attempt blocked|shot blocked|blocked shot)\b/,'normal','🛡️','Blocked shot'],
+[/\b(?:attempt missed|shot missed|misses|wide|over the bar)\b/,'normal','🥅','Shot off target'],
+[/\b(?:shot on target|attempt on target)\b/,'normal','🥅','Shot on target'],
+[/\b(?:shot|attempt|header)\b/,'normal','🥅','Shot attempt'],
+[/\b(?:injury|injured|medical attention)\b/,'normal','🩹','Injury'],
+[/\b(?:delay|delayed|stoppage in play)\b/,'normal','⏳','Delay in play'],
+[/\b(?:full[- ]time|match ends|end of (?:the )?match|second half ends)\b/,'normal','🏁','Full time'],
+[/\b(?:half[- ]time|first half ends|end of (?:the )?first half)\b/,'normal','⏱️','Half time'],
+[/\b(?:second half begins|second half starts|start of (?:the )?second half)\b/,'normal','▶️','Second half begins'],
+[/\b(?:kick[- ]off|first half begins|first half starts|match begins|match starts)\b/,'normal','▶️','Kickoff'],
+[/\b(?:added time|stoppage time|additional minutes)\b/,'normal','⏱️','Added time'],
+[/\bpenalty\b/,'normal','🎯','Penalty'],
+[/\b(?:clearance|clears the ball)\b/,'normal','🛡️','Clearance'],
+[/\b(?:interception|intercepts)\b/,'normal','🛡️','Interception'],
+[/\b(?:tackle|tackles)\b/,'normal','🛡️','Tackle'],
+[/\b(?:cross|crosses)\b/,'normal','↗️','Cross']
+];
+const pick=x=>rules.find(r=>r[0].test(x));
+let hit;if(!generic.test(title)){if(/^(?:goal|own goal)$/i.test(title))hit=[null,'goal','⚽','GOOOAL!'];else hit=pick(t);}
+if(!hit)hit=pick(d);
+if(hit)return hit.slice(1);
+if(!generic.test(title)&&title.length<=48)return ['normal','⚽',title];
+const phrase=description.replace(/^\s*\d+(?:\+\d+)?['’]?\s*[-–:]?\s*/,'').split(/[.!?](?=\s|$)/)[0].trim();
+const words=phrase.split(/\s+/);const short=words.slice(0,6).join(' ');return ['normal','⚽',short?(words.length>6?' '+short+'…':short).trim():'On-field action'];
+}
 
 let lineupRequest=0;
 function lineupRoster(r){return Array.isArray(r?.roster)?r.roster:[]}
